@@ -1,0 +1,83 @@
+<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Cacería de Patos - móvil</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#183047;color:white;font-family:system-ui;text-align:center;padding:clamp(6px,2vw,16px)}.wrap{max-width:900px;margin:auto}h1{color:#ffe08a;text-shadow:0 4px #874b24;font-size:clamp(1.65rem,6vw,3rem);margin:4px}.sub{margin:4px 0 12px;font-size:clamp(.88rem,3vw,1rem)}.stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;background:#102b40;padding:9px 5px;border-radius:12px;margin-bottom:9px;font-weight:bold;font-size:clamp(.76rem,2.7vw,1rem)}.stats b{color:#ffe08a}.game{position:relative;border:4px solid #f3d18a;border-radius:13px;overflow:hidden;background:#8bd5ef}canvas{display:block;width:100%;height:auto;touch-action:none;cursor:crosshair}.overlay{position:absolute;inset:0;background:#102b40bb;display:grid;place-items:center;padding:12px}.dialog{width:min(100%,430px);background:#fff3d5;color:#382a20;border:4px solid #c88d42;border-radius:18px;padding:clamp(12px,3vw,20px)}.dialog h2{color:#8c4c1e;margin:0 0 8px;font-size:clamp(1.2rem,4vw,1.6rem)}.dialog p{font-size:clamp(.86rem,3vw,1rem)}button{border:0;border-radius:30px;padding:13px 25px;background:#e78b24;font-weight:900;font-size:1rem;cursor:pointer;box-shadow:0 4px #8a4b1b;min-height:48px}.hint{color:#dceefa;min-height:24px;font-size:.9rem}footer{font-size:11px;color:#bcd5e3;margin-top:9px}@media(max-width:560px){.stats{grid-template-columns:repeat(2,minmax(0,1fr));font-size:.9rem}.game{border-width:3px}canvas{height:auto}.hint{margin:8px 0}body{padding:7px}}@media(orientation:landscape) and (max-height:500px){body{padding:4px}.sub,footer{display:none}.stats{margin-bottom:4px;padding:5px}.game{max-width:min(100%,110vh);margin:auto}canvas{max-height:62vh;width:100%;height:auto}.hint{min-height:16px;margin:3px}}
+</style></head><body><main class="wrap"><h1>🦆 Cacería de Patos</h1><p class="sub">Apunta, dispara y demuestra tu puntería. ¡El perro está mirando!</p>
+<div class="stats"><div>Puntos: <b id="score">0</b></div><div>Patos: <b id="hits">0</b></div><div>Tiempo: <b id="time">45</b>s</div><div>Ronda: <b id="round">1</b></div></div>
+<div class="game"><canvas id="c" width="900" height="520"></canvas><div class="overlay" id="overlay"><div class="dialog"><h2 id="title">¡A volar, patos!</h2><p id="msg">Tienes 45 segundos. Toca los patos antes de que crucen la pantalla y escapen. Cada acierto suma 10 puntos. ¡No dispares al perro!</p><button id="start">¡Comenzar!</button></div></div></div>
+<p class="hint" id="hint">Consejo: los patos cambian de dirección. ¡Sigue sus movimientos!</p><footer>Un pequeño juego experimental creado por César Rodea · Hecho para divertirnos</footer></main>
+<script>
+(()=>{const c=document.getElementById('c'),x=c.getContext('2d'),$=id=>document.getElementById(id),W=900,H=520;let ducks=[],score=0,hits=0,time=45,round=1,running=false,last=0,spawn=0,mood='happy',moodUntil=0;
+const rand=(a,b)=>a+Math.random()*(b-a);
+function makeDuck(){
+  const patterns=['diagonal','vertical','zigzag'];
+  const pattern=patterns[Math.floor(Math.random()*patterns.length)];
+  const fromLeft=Math.random()<.5;
+  const d={
+    x:fromLeft?-55:955, y:rand(75,285),
+    direction:fromLeft?1:-1,
+    vx:(fromLeft?1:-1)*rand(2.8,3.8),
+    vy:rand(1.2,2.1)*(Math.random()<.5?-1:1),
+    phase:rand(0,6.2), s:rand(.9,1.08),
+    pattern, age:0, turnAt:rand(650,1150), zig:Math.random()<.5?-1:1
+  };
+  if(pattern==='vertical') d.vx=d.direction*2.2;
+  if(pattern==='zigzag') d.vy*=1.35;
+  return d;
+}
+function cloud(a,b,s){x.fillStyle='#ffffffb8';x.beginPath();x.arc(a,b,22*s,0,7);x.arc(a+25*s,b-12*s,28*s,0,7);x.arc(a+53*s,b,21*s,0,7);x.fill()}
+function bg(){let g=x.createLinearGradient(0,0,0,H);g.addColorStop(0,'#73c9ec');g.addColorStop(1,'#d7f2e9');x.fillStyle=g;x.fillRect(0,0,W,H);cloud(120,85,1);cloud(390,125,.7);cloud(700,75,.9);x.fillStyle='#a6d48b';x.beginPath();x.moveTo(0,330);x.quadraticCurveTo(180,260,350,335);x.quadraticCurveTo(610,260,900,325);x.lineTo(900,520);x.lineTo(0,520);x.fill();x.fillStyle='#4e9a43';x.fillRect(0,390,W,130);for(let i=0;i<70;i++){x.fillStyle='#397b38';x.fillRect(i*13,420+(i*37)%90,3,14)}}
+function duck(d){x.save();x.translate(d.x,d.y+Math.sin(d.phase)*5);if(d.vx>0)x.scale(-1,1);x.scale(d.s,d.s);x.fillStyle='#7a4a24';x.beginPath();x.ellipse(0,0,29,19,0,0,7);x.fill();x.fillStyle='#b87935';x.beginPath();x.ellipse(-4,-Math.sin(d.phase*2)*8,19,11,-.5,0,7);x.fill();x.fillStyle='#2d754b';x.beginPath();x.arc(22,-11,13,0,7);x.fill();x.fillStyle='#f2c34e';x.beginPath();x.moveTo(32,-10);x.lineTo(48,-5);x.lineTo(32,-1);x.fill();x.fillStyle='white';x.beginPath();x.arc(25,-15,4,0,7);x.fill();x.fillStyle='#17212b';x.beginPath();x.arc(26,-15,2,0,7);x.fill();x.restore()}
+function dog(){
+  x.save(); x.translate(120,438);
+  // cola
+  x.strokeStyle='#777b7d'; x.lineWidth=9; x.lineCap='round';
+  x.beginPath(); x.moveTo(-29,0); x.quadraticCurveTo(-52,-20,-48,-31); x.stroke();
+  // cuerpo sal y pimienta
+  x.fillStyle='#777d80'; x.beginPath(); x.ellipse(-2,5,43,27,-.08,0,Math.PI*2); x.fill();
+  x.fillStyle='#aeb2b1'; x.beginPath(); x.ellipse(-5,-3,29,17,-.1,0,Math.PI*2); x.fill();
+  // patitas
+  x.fillStyle='#555b60';
+  [-25,-4,20,34].forEach((a)=>{x.beginPath();x.roundRect(a,18,10,24,4);x.fill()});
+  // cabeza y orejas
+  x.fillStyle='#777d80'; x.beginPath(); x.arc(31,-17,25,0,Math.PI*2); x.fill();
+  x.fillStyle='#4e555a'; x.beginPath(); x.moveTo(13,-29);x.quadraticCurveTo(-1,-55,19,-47);x.quadraticCurveTo(29,-38,26,-24);x.fill();
+  x.beginPath(); x.moveTo(44,-37);x.quadraticCurveTo(61,-55,62,-31);x.lineTo(52,-17);x.fill();
+  // hocico y barba característicos
+  x.fillStyle='#d0d0ca'; x.beginPath(); x.ellipse(47,-5,18,15,.1,0,Math.PI*2); x.fill();
+  x.beginPath(); x.moveTo(32,2);x.quadraticCurveTo(37,27,54,13);x.quadraticCurveTo(69,4,61,-6);x.quadraticCurveTo(51,8,32,2);x.fill();
+  // cejas tupidas
+  x.strokeStyle='#454b50';x.lineWidth=6;x.lineCap='round';
+  x.beginPath();x.moveTo(24,-27);x.lineTo(35,-30);x.moveTo(43,-29);x.lineTo(54,-27);x.stroke();
+  // ojos, nariz
+  x.fillStyle='white';x.beginPath();x.arc(30,-20,5,0,Math.PI*2);x.arc(48,-19,5,0,Math.PI*2);x.fill();
+  x.fillStyle='#20252a';x.beginPath();x.arc(31,-20,2.3,0,Math.PI*2);x.arc(48,-19,2.3,0,Math.PI*2);x.fill();
+  x.beginPath();x.ellipse(62,-7,6,5,0,0,Math.PI*2);x.fill();
+  // pequeño collar
+  x.strokeStyle='#b64a43';x.lineWidth=4;x.beginPath();x.arc(17,-4,20,.9,2.25);x.stroke();
+  x.fillStyle='#f4d36b';x.beginPath();x.arc(19,14,4,0,Math.PI*2);x.fill();
+  x.fillStyle='#fff';x.font='bold 15px system-ui';
+  x.fillText(mood==='laugh'?'¡Ja, ja!':mood==='fetch'?'¡Aquí está!':'¡Guau!',70,-32);
+  x.restore();
+}
+function render(){bg();ducks.forEach(duck);dog();if(running){x.fillStyle='white';x.font='bold 18px system-ui';x.fillText('¡BUENA CAZA!',W-165,35)}}
+function start(){score=hits=0;time=45;round=1;ducks=[makeDuck(),makeDuck()];spawn=650;mood='happy';running=true;$('score').textContent=0;$('hits').textContent=0;$('time').textContent=45;$('round').textContent=1;$('overlay').style.display='none';$('hint').textContent='¡A cazar! Toca directamente a los patos antes de que crucen.';last=performance.now();requestAnimationFrame(loop)}
+function end(){running=false;render();$('title').textContent=score>=100?'¡Eres un campeón!':score>=40?'¡Buena cacería!':'¡El perro se está riendo!';$('msg').textContent=`Conseguiste ${score} puntos y atrapaste ${hits} pato(s). ${hits===0?'El perro no puede parar de reír.':'¡Vamos por otra ronda!'}`;$('start').textContent='Jugar otra vez';$('overlay').style.display='grid'}
+function loop(t){if(!running)return;let elapsed=Math.max(0,t-last||16),dt=Math.min(40,elapsed);last=t;time-=elapsed/1000;if(time<=0){time=0;$('time').textContent=0;end();return}spawn-=dt;if(spawn<=0&&ducks.length<3){ducks.push(makeDuck());spawn=rand(850,1450)/(1+(round-1)*.1)}ducks.forEach(d=>{
+  d.phase+=dt*.006; d.age+=dt; d.turnAt-=dt;
+  if(d.pattern==='vertical'){ d.vx+=(0-d.vx)*.025; }
+  if(d.pattern==='zigzag'){ d.y+=Math.sin(d.phase*2.2)*dt*.055; }
+  if(d.turnAt<=0){
+    // A quick feint: a duck may turn just when it seems ready to fly past.
+    if(d.pattern==='diagonal'){ d.vy=rand(-2.4,2.4); d.vx=d.direction*rand(2.8,3.8); }
+    else if(d.pattern==='vertical'){ d.vy=rand(1.7,2.6)*(Math.random()<.5?-1:1); d.vx=d.direction*rand(2.0,2.6); }
+    else { d.zig*=-1; d.vy=d.zig*rand(1.7,2.7); d.vx=d.direction*rand(2.8,3.8); }
+    d.turnAt=rand(650,1250);
+  }
+  d.x+=d.vx*dt*.06; d.y+=d.vy*dt*.06+Math.sin(d.phase)*.18;
+  if(d.y<48||d.y>325){d.vy*=-1;d.y=Math.max(48,Math.min(325,d.y))}
+});
+ducks=ducks.filter(d=>d.x>-65&&d.x<965);
+if(Date.now()>moodUntil)mood='happy';$('time').textContent=Math.ceil(time);render();requestAnimationFrame(loop)}
+function shoot(e){if(!running)return;let r=c.getBoundingClientRect(),px=(e.clientX-r.left)*W/r.width,py=(e.clientY-r.top)*H/r.height,idx=-1;for(let i=ducks.length-1;i>=0;i--){let d=ducks[i],dx=px-d.x,dy=py-d.y;if(dx*dx/2400+dy*dy/1400<=1){idx=i;break}}if(idx>=0){ducks.splice(idx,1);score+=10;hits++;$('score').textContent=score;$('hits').textContent=hits;mood='fetch';moodUntil=Date.now()+850;if(hits%5===0){round++;$('round').textContent=round;$('hint').textContent=`¡Ronda ${round}! Cinco aciertos. ¡Los patos vienen más rápidos!`}}else{mood='laugh';moodUntil=Date.now()+1300;$('hint').textContent='¡Fallaste! El perro acaba de soltar la carcajada.'}render()}
+$('start').addEventListener('click',start);c.addEventListener('pointerdown',shoot);ducks=[makeDuck(),makeDuck()];render()})();
+</script></body></html>
